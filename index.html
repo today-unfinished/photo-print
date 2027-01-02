@@ -120,7 +120,7 @@ details{background:#F7F2F8;color:#38333D;}
   <div class="notice" id="notice" role="note"><span aria-hidden="true" style="font-size:20px;line-height:1.2">📱</span><div><b>휴대폰은 'PDF로 저장', PC는 '바로 인쇄'가 편해요.</b><br>휴대폰에서는 PDF를 저장한 뒤 프린터 앱이나 인쇄 메뉴에서 <b>용지 A4 · 실제 크기(100%)</b>로 인쇄하세요.<span id="noticeExtra"></span></div></div>
   <div class="steps">
     <div class="step"><b>1. 사진 크기 고르기</b>기본은 5.8 × 8.8cm(다이소 미니 앨범)예요.</div>
-    <div class="step"><b>2. 사진 넣기</b>여러 장을 한꺼번에 고르거나 화면에 끌어다 놓으세요. 9장이 넘으면 페이지가 자동으로 늘어나요.</div>
+    <div class="step"><b>2. 사진 넣기</b>여러 장을 한꺼번에 고르거나 화면에 끌어다 놓으세요. 한 장에 들어갈 사진 수를 넘으면 페이지가 자동으로 늘어나요.</div>
     <div class="step"><b>3. 위치 다듬기</b>사진을 누르면 아래에 회전·전체보기·교체·삭제 버튼이 나와요. 선택한 사진을 끌면 잘리는 부분을 옮길 수 있어요.</div>
   </div>
   <div class="row">
@@ -136,6 +136,8 @@ details{background:#F7F2F8;color:#38333D;}
         <option value="54x86">5.4 × 8.6cm · 카드 크기</option>
         <option value="35x45">3.5 × 4.5cm · 증명·여권 사진</option>
         <option value="89x127">8.9 × 12.7cm · 3×5인치</option>
+        <option value="101.6x152.4">4×6인치 · 10.16 × 15.24cm</option>
+        <option value="127x177.8">5×7인치 · 12.7 × 17.78cm</option>
         <option value="custom">직접 입력</option>
       </select>
     </label>
@@ -177,7 +179,9 @@ function size(){
   const [w,h]=S.preset.split('x').map(Number);return [w,h];
 }
 function layout(){
-  const [w,h]=size(),g=Math.max(0,+S.gap||0);
+  let [w,h]=size();const g=Math.max(0,+S.gap||0);
+  // Full-size photo prints use landscape slots: two fit on portrait A4.
+  if(S.preset==='101.6x152.4'||S.preset==='127x177.8')[w,h]=[h,w];
   const cols=Math.floor((210-2*MARGIN+g)/(w+g)),rows=Math.floor((297-2*MARGIN+g)/(h+g));
   return {w,h,g,cols:Math.max(0,cols),rows:Math.max(0,rows),per:Math.max(0,cols)*Math.max(0,rows)};
 }
@@ -247,7 +251,7 @@ function addFiles(files,start){
     photos[i]=p;
     const probe=new Image();
     probe.onload=()=>{p.w=probe.naturalWidth;p.h=probe.naturalHeight;p.el=probe;
-      const [w,h]=size();
+      const {w,h}=layout();
       if(S.autorot&&(p.w>p.h)!==(w>h)&&p.w!==p.h)p.rot=90;
       render()};
     probe.src=p.url;i++;
@@ -413,7 +417,11 @@ try{
 // settings
 $('preset').value=S.preset;$('cw').value=S.cw;$('ch').value=S.ch;$('gap').value=S.gap;$('autorot').checked=S.autorot;
 $('custom').classList.toggle('on',S.preset==='custom');
-$('preset').onchange=()=>{S.preset=$('preset').value;$('custom').classList.toggle('on',S.preset==='custom');save();render()};
+$('preset').onchange=()=>{
+  const old=layout();S.preset=$('preset').value;const next=layout();
+  if(S.autorot&&(old.w>old.h)!==(next.w>next.h))photos.forEach(p=>{if(p&&p.el)p.rot=(p.rot+90)%360});
+  $('custom').classList.toggle('on',S.preset==='custom');save();render();
+};
 ['cw','ch','gap'].forEach(id=>$(id).oninput=()=>{S[id]=+$(id).value;save();render()});
 $('autorot').onchange=()=>{S.autorot=$('autorot').checked;save()};
 
